@@ -161,12 +161,11 @@ public class Match
         if (U.Eq(c.special, "trainer")) return MakeTrainer(px);
         if (U.Eq(c.special, "arena"))
         {
-            // веб: skArenaFoe — жаттығу серігі
+            // әдіс жаттығуы: ағаш сөреге ілінген жаттығу қабы (груша) — қарсы соқпайды, соққыдан тербеледі
             Fighter a = new Fighter();
-            a.name = "Жаттығу серігі"; a.ai = true; a.weapon = "soyil"; a.hat = "borik"; a.coat = "chapan"; a.beard = true; a.accent = "#9fd68a";
-            a.maxHp = 160; a.dmgMul = 0.55f; a.speed = 280;
-            a.aiAggr = 0.55f; a.aiBlock = 0.35f; a.aiCrouch = 0.2f; a.aiComboP = 0.35f; a.aiSpecial = 0.3f;
-            a.x = px; a.look = "npc_trainer"; a.game = this; a.Init();
+            a.name = "Жаттығу қабы"; a.ai = false; a.bag = true; a.weapon = "soyil"; a.hat = "borik"; a.coat = "chapan"; a.accent = "#9fd68a";
+            a.maxHp = 99999; a.dmgMul = 0; a.speed = 0; a.def = 0;
+            a.x = px - 60; a.bagX = a.x; a.look = "npc_trainer"; a.game = this; a.Init(); a.facing = -1;
             return a;
         }
         if (U.Eq(c.special, "shadow"))
@@ -223,6 +222,7 @@ public class Match
     public void StartMode(string md, int ch)
     {
         mode = md; chapter = ch; run = null; needWins = 1; cfg = null;
+        demoSkill = null; bagCombo = 0; bagBest = 0; bagTotal = 0;
         if (U.Eq(md, "arena"))
         {
             // веб: skArenaStart — шексіз жаттығу алаңы (әдістерді үйрену)
@@ -257,6 +257,38 @@ public class Match
     public int newCard = -1;
     // еркін алаң: мақсатты әдіс, орындалу саны, соңғы соққы уақыты (денсаулық қалпына келуі үшін)
     public string arenaSel, arenaOk; public int arenaN; public float arenaOkT = 9;
+    // қап жаттығуы: тізбек (1 с ішіндегі соққылар), ең ұзын тізбек, жалпы зақым
+    public int bagCombo, bagBest; public float bagTotal, bagLastT = -9, bagComboT = 9;
+    public void BagCount(float dmg)
+    {
+        if (dmg <= 0) return;
+        bagCombo = clock - bagLastT < 1.0f ? bagCombo + 1 : 1; bagLastT = clock; bagComboT = 0;
+        if (bagCombo > bagBest) bagBest = bagCombo; bagTotal += dmg;
+    }
+    // ---------- әдістер кітабы: әдістің ұрыстағы көрінісі (ойыншы өзі орындайды, қапқа қарсы) ----------
+    public string demoSkill; public float demoT; int demoCyc = -1;
+    public float DemoCycle() { SkDef d = Skills.By(demoSkill); return d == null ? 4 : (d.ult ? 5.6f : 4.6f) + d.seq.Length * 0.32f; }
+    public float DemoCastAt() { SkDef d = Skills.By(demoSkill); return 0.5f + (d == null ? 0 : d.seq.Length) * 0.32f; }
+    public void StartDemo(string id)
+    {
+        StartMode("arena", 0); demoSkill = id; demoT = 0; demoCyc = -1;   // ойыншының енгізуі көрсетілім кезінде өшірулі (FightView)
+    }
+    void DemoStep(float rdt)
+    {
+        SkDef d = Skills.By(demoSkill); if (d == null) return;
+        demoT += rdt; float cyc = DemoCycle(), t = demoT % cyc; int c = (int)(demoT / cyc);
+        Fighter p = player, b = enemy;
+        if (c != demoCyc)
+        {   // жаңа көрсетілім: орнына қайту
+            demoCyc = c; if (p.sk != null) Skills.End(p, false);
+            p.x = b.bagX - (d.air ? 150 : 210) * p.sc / Db.S; p.y = Db.GROUND; p.vx = 0; p.vy = 0; p.push = 0; p.facing = 1; p.Set(Fighter.IDLE);
+            p.hp = p.maxHp; b.bagA = 0; b.bagV = 0;
+        }
+        float at = DemoCastAt();
+        p.rux = 100; Skills.S(p).cd[d.idx] = 0;
+        if (d.air && t >= at - 0.32f && t - rdt < at - 0.32f && p.OnGround()) { p.vy = -920; p.Set(Fighter.JUMP); }
+        if (t >= at && t - rdt < at && p.sk == null) Skills.Start(p, d, false);
+    }
     float pHp0, eHp0, pHitT = -9, eHitT = -9;
     void ArenaStep(float rdt)
     {
@@ -605,7 +637,7 @@ public class Match
         sndQ.Add("skill_cast"); sndQ.Add("skill_" + d.kind);
         if (U.Eq(d.id, "tulpar")) sndQ.Add("horse");
         if (U.Eq(d.id, "boran")) sndQ.Add("blizzard");
-        if (!isAi && f == player && !U.Eq(mode, "quick") && Skills.FirstUse(d)) { skFirstName = d.name; skFirstT = 0; }
+        if (!isAi && f == player && !U.Eq(mode, "quick") && demoSkill == null && Skills.FirstUse(d)) { skFirstName = d.name; skFirstT = 0; }
         if (!isAi && f == player && U.Eq(mode, "arena") && arenaSel != null && U.Eq(d.id, arenaSel)) { arenaOk = d.id; arenaN++; arenaOkT = 0; }
     }
     public void SkillFail(Fighter f) { sndQ.Add("skill_fail"); }
@@ -632,8 +664,34 @@ public class Match
 
     static Move waveMove;
 
+    /// <summary>Екі жауынгер де қозғалып болған соң: денелер бір-біріне кірмейді (қабырғаға тірелсе — екіншісі толық шегінеді).
+    /// Әдістер мен соққылар жауынгерді тікелей жылжытқанда да сақтайды. Секірген не құлап жатқан кезде — жоқ.</summary>
+    /// <summary>Қап қозғалмайды: батыр оның ішіне кірмей, алдында тұрады (қап денесі ~48 px + батыр иығы).</summary>
+    void BagPush(Fighter a, Fighter b)
+    {
+        if (a.state == Fighter.DEAD || Mathf.Abs(a.y - b.y) >= 150) return;
+        float ha = a.x + a.cur[Pz.HX] * a.facing * a.sc, sg = b.bagX >= ha ? 1 : -1, gap = sg * (b.bagX - ha), MINB = 136 * a.sc / Db.S;
+        if (gap < MINB) a.x = Pz.Clamp(a.x - sg * (MINB - gap), 90, Db.ARENA - 90);
+    }
+    void Resolve()
+    {
+        Fighter a = player, b = enemy;
+        if (a == null || b == null) return;
+        if (b.bag) { BagPush(a, b); return; }
+        if (a.charging || b.charging || a.bag) return;
+        if (a.state == Fighter.DEAD || b.state == Fighter.DEAD || a.state == Fighter.DOWN || b.state == Fighter.DOWN) return;
+        if (Mathf.Abs(a.y - b.y) >= 150) return;
+        float ha = a.x + a.cur[Pz.HX] * a.facing * a.sc, hb = b.x + b.cur[Pz.HX] * b.facing * b.sc;
+        float sg = hb >= ha ? 1 : -1, MIN = 112 * (a.sc + b.sc) / (2 * Db.S), vd = sg * (hb - ha);
+        if (vd >= MIN) return;
+        float over = MIN - vd, lo = 90, hi = Db.ARENA - 90;
+        bool aWall = (sg > 0 && a.x <= lo + 1) || (sg < 0 && a.x >= hi - 1), bWall = (sg > 0 && b.x >= hi - 1) || (sg < 0 && b.x <= lo + 1);
+        float ka = aWall ? 0 : bWall ? 1 : 0.5f, kb = 1 - ka;
+        a.x = Pz.Clamp(a.x - sg * over * ka, lo, hi); b.x = Pz.Clamp(b.x + sg * over * kb, lo, hi);
+    }
+
     // ================= әдіс тақтасы және соққы сандары (веб: ГЕЙМПЛЕЙ 2.0) =================
-    public Lst<SkDef> sbSlots = new Lst<SkDef>(); public float sbFailT;
+    public Lst<SkDef> sbSlots = new Lst<SkDef>(); public float sbFailT, sbLastT = -9;
     public Lst<DmgPop> pops = new Lst<DmgPop>();
     // Бұқар жырау: ұрыс алдындағы кеңес, ұрыстан кейінгі мақтау/кеңес, статистика
     public string zhPre, zhHead, zhTip; public ZhFs zhFs = new ZhFs();
@@ -645,14 +703,16 @@ public class Match
         if (U.Eq(id, "kick") || U.Eq(id, "round") || U.Eq(id, "ckick") || U.Eq(id, "akick")) zhFs.kicks++;
         if (f.cm != null && f.cm.special) zhFs.specials++;
     }
-    public bool SbShown() { return !U.Eq(mode, "arena") && player != null && !player.ai && (phase == FIGHT || phase == INTRO); }
+    public bool SbShown() { return demoSkill == null && player != null && !player.ai && (phase == FIGHT || phase == INTRO); }
     void SbStep(float rdt, Intent input)
     {
         sbFailT = Mathf.Max(0, sbFailT - rdt);
-        if (input == null || input.sb <= 0 || input.sb > sbSlots.Count() || phase != FIGHT || U.Eq(mode, "arena")) return;
+        if (input == null || input.sb <= 0 || input.sb > sbSlots.Count() || phase != FIGHT || demoSkill != null) return;
+        if (clock - sbLastT < 0.3f) return;   // бір басу — бір әдіс (қатар келген басулар әдісті қайталамайды)
         if (player == null || !player.active || player.ai) return;
         SkDef d = sbSlots.Get(input.sb - 1);
         int r = Skills.SbCast(player, d);
+        if (r == 0) { sbLastT = clock; skBuf.fresh = false; }
         if ((r == 1 || r == 2) && sbFailT <= 0) { Skills.Call(player, r == 1 ? "Әлі дайын емес" : "Рух жетпейді", d.kind, true); SkillFail(player); sbFailT = 0.5f; }
     }
     public void Pop(float x, float y, string txt, string col, float size)
@@ -702,6 +762,7 @@ public class Match
         f.shoutT = clock;
         for (int i = shouts.Count() - 1; i >= 0; i--) if (shouts.Get(i).f == f) shouts.RemoveAt(i);
         ShoutL s = new ShoutL(); s.f = f; s.txt = txt; s.kind = kind; shouts.Add(s);
+        sndQ.Add((kind == 1 ? "shout_ouch" : kind == 2 ? "shout_taunt" : kind == 4 ? "shout_win" : "shout_cry") + (f == player ? "" : "@"));   // @ — жаудың дауысы (төменірек)
     }
     /// <summary>Соққыны бастағанда: ауыр не рух соққысында айқай.</summary>
     public void ShoutAttack(Fighter f, Move m)
@@ -769,7 +830,7 @@ public class Match
         punch = Mathf.Max(0, punch - rdt * (0.06f + punch * 7));
         sayClock += rdt * (phase == INTRO ? pacePt : 1);
         phaseMsgT += rdt; clock += rdt; skFirstT += rdt;
-        if (U.Eq(mode, "arena") && player != null && enemy != null) ArenaStep(rdt);
+        if (U.Eq(mode, "arena") && player != null && enemy != null) { ArenaStep(rdt); bagComboT += rdt; if (demoSkill != null) DemoStep(rdt); }
         KidStep(rdt, input);
         SbStep(rdt, input); PopStep(rdt); ShoutStep(rdt);
 
@@ -797,6 +858,7 @@ public class Match
             player.Update(dt, input); enemy.Update(dt, null);
             player.HatStep(dt); enemy.HatStep(dt); player.WepStep(dt); enemy.WepStep(dt);
             Skills.Step(this, dt);
+            Resolve();
             for (int i = arrows.Count() - 1; i >= 0; i--)
             {
                 float[] a = arrows.Get(i);

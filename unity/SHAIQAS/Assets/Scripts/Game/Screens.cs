@@ -27,9 +27,8 @@ public partial class GameRoot
         if (Ui.DzBtn("ЖОРЫҚ", 48, 284, 344, 68, true, true, "map")) { mapSite = 0; OpenMapHub(Progress.LastOpen()); }
         if (Ui.DzBtn("БАТЫРЛАР", 48, 366, 330, 62, false, true, "batyr")) Go(HEROES);
         if (Ui.DzBtn("ҚАРУ-ЖАРАҚ", 48, 442, 330, 62, false, true, "arms")) { shopTab = "weapon"; Go(SHOP); }
-        if (Ui.DzBtn("ЕРКІН ҰРЫС", 48, 518, 330, 62, false, true, "fight")) QuickFight();
-        if (Ui.DzBtn("ЕРКІН АЛАҢ", 48, 594, 161, 50, false, true, null, true)) StartArena(null);
-        if (Ui.DzBtn("ӘДІСТЕР КІТАБЫ", 217, 594, 161, 50, false, true, null, true)) OpenGuide(false);
+        if (Ui.DzBtn("ӘДІС ЖАТТЫҒУЫ", 48, 518, 330, 62, false, true, "fight")) StartArena(null);
+        if (Ui.DzBtn("ӘДІСТЕР КІТАБЫ", 48, 594, 330, 50, false, true, null, true)) OpenGuide(false);
         // батыр тақтайшасы
         JNode hr = Db.Hero(Game.S.hero);
         Ui.Nine("Art/ui/ribbon_blue", 760 - 165 - 50, 670 - 40, 430, 80, 110, 0, 110, 0);
@@ -201,7 +200,8 @@ public static class Tut
             case GameRoot.LOBBY: return "lobby";
             case GameRoot.MAP: return "map";
             case GameRoot.STORY: return "prolog";
-            case GameRoot.FIGHT: return "fight";
+            case GameRoot.FIGHT: return FightKey();
+            case GameRoot.GUIDE: return "guide";
             case GameRoot.SHOP: return "shop";
             case GameRoot.HEROES: return "heroes";
             case GameRoot.ALBUM: return "album";
@@ -210,9 +210,17 @@ public static class Tut
             default: return null;
         }
     }
+    static string FightKey()
+    {
+        Match mm = GameRoot.I != null ? GameRoot.I.match : null;
+        if (mm != null && mm.demoSkill != null) return null;          // кітаптағы көрсетілім — сабақсыз
+        return mm != null && U.Eq(mm.mode, "arena") ? "arena" : "fight";
+    }
     public static void Enter(string screen)
     {
         key = KeyOf(screen); step = 0; lesson = JNode.Null;
+        // негізгі сабақ өтілген болса — жаңалықтар туралы қосымша сабақ (бұрынғы ойыншыларға да көрсетіледі)
+        if (key != null && Game.S != null && Game.S.tutDone.Contains(key) && Db.Tut.Has(key + "_new")) key = key + "_new";
         if (key == null || Game.S == null || Game.S.tutOff || Game.S.tutDone.Contains(key) || U.Len(Game.S.name) == 0) { key = null; return; }
         lesson = Db.Tut.Get(key);
         if (lesson.Count() == 0) key = null;

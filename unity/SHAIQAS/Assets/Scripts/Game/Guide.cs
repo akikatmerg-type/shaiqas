@@ -1,4 +1,4 @@
-// SHAIQAS · ӘДІСТЕР КІТАБЫ (веб: skDrawGuide, skDrawCard, skSeqDraw) және ЕРКІН АЛАҢ (веб: skArenaStart).
+// SHAIQAS · ӘДІСТЕР КІТАБЫ (веб: skDrawGuide, skDrawCard, skSeqDraw), әдістің ұрыстағы көрсетілімі және ӘДІС ЖАТТЫҒУЫ (қаппен).
 // Кітап лоббиден ашылады (бөлек экран) немесе ұрыс үзілісінен (ұрыстың үстінде қабат болып).
 using UnityEngine;
 
@@ -15,14 +15,18 @@ public partial class GameRoot
     }
     void CloseGuide() { if (guideOverlay) guideOverlay = false; else Go(LOBBY); }
 
-    /// <summary>Еркін алаң: мақсатты әдіспен шексіз жаттығу.</summary>
+    /// <summary>Әдіс жаттығуы: тыныш далада ілулі қап (груша), уақыт пен жеңіліс жоқ, мақсатты әдіс таңдауға болады.</summary>
     public void StartArena(string selId)
     {
         Skills.Init();
-        int ch = Progress.LastOpen();
-        match.StartMode("arena", ch);
+        match.StartMode("arena", 0);
         match.arenaSel = selId != null ? selId : FirstOpenSkill();
         fv.Setup(match); Go(FIGHT);
+    }
+    /// <summary>Кітаптан: таңдалған әдіс ұрыста қалай жұмыс істейтінін көрсету (батыр қапқа қарсы өзі орындайды).</summary>
+    public void StartDemo(string id)
+    {
+        Skills.Init(); match.StartDemo(id); fv.Setup(match); Go(FIGHT);
     }
     static string FirstOpenSkill()
     {
@@ -103,10 +107,7 @@ public partial class GameRoot
         for (int i = 0; i < pages; i++) Ui.Circle(676 + i * 18, 700, 4, i == pg ? (Color)new Color32(244, 197, 92, 255) : new Color32(244, 197, 92, 77));
         if (Ui.DzBtn("◀ АЛДЫҢҒЫ", 462, 656, 150, 46, false, true, null, true)) { guideSel = (guideSel - 6 + n) % n; guideDemo = 0; }
         if (Ui.DzBtn("КЕЛЕСІ ▶", 1096, 656, 150, 46, false, true, null, true)) { guideSel = (guideSel + 6) % n; guideDemo = 0; }
-        if (!guideOverlay && Ui.DzBtn("ЕРКІН АЛАҢДА ЖАТТЫҒУ", 776, 656, 304, 46, false, open, null, true))
-        {
-            if (open) StartArena(d.id); else { Toast("Бұл әдіс " + d.lvl + "-деңгейде ашылады"); Snd.Play("ui_error"); }
-        }
+        if (!guideOverlay && Ui.DzBtn("▶ ҰРЫСТА КӨРУ", 776, 656, 304, 46, true, true, null, true)) { Snd.Play("ui_select"); StartDemo(d.id); return; }
     }
 
     // ---------- карта ----------
@@ -129,7 +130,8 @@ public partial class GameRoot
         SeqDraw(d, x + 22, y + 86, 32, lit, !open, false);
         Ui.Text(d.desc, x + 20, y + 108, w - 40, 44, 15, open ? (Color)new Color32(239, 226, 204, 255) : new Color32(154, 142, 132, 255));
         string meta = (d.ult ? "Рух: толық шкала" : d.cost > 0 ? "Рух: " + U.Num(d.cost) : "Рух: керек емес") + " · Күту: " + U.Num(d.cd) + " с" + (open ? " · " + Skills.KIND_NAME[Skills.KindIdx(d.kind)] : "");
-        Ui.Text(meta, x + 20, y + h - 26, w - 40, 20, 13, open ? new Color(1, 0.83f, 0.42f, 0.85f) : new Color(0.63f, 0.55f, 0.47f, 0.7f), TextAnchor.MiddleLeft, true);
+        float mw = open ? w - 40 : w - 250;   // жабық әдісте оң жақта «N-деңгейде ашылады» тұр — қабаттаспасын
+        Ui.Text(meta, x + 20, y + h - 26, mw, 20, Mathf.Min(13, Ui.Fit(meta, mw, 13)), open ? new Color(1, 0.83f, 0.42f, 0.85f) : new Color(0.63f, 0.55f, 0.47f, 0.7f), TextAnchor.MiddleLeft, true);
         if (!open) Ui.Text(d.lvl + "-деңгейде ашылады", x + w - 220, y + h - 26, 202, 20, 13, new Color32(240, 168, 136, 255), TextAnchor.MiddleRight, true);
     }
 

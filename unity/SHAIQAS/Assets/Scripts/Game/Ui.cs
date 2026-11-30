@@ -44,7 +44,9 @@ public static class Ui
     static void Reg(string label, float x, float y, float w, float h) { if (regN < 64) { regL[regN] = label; regR[regN] = new Rect(x, y, w, h); regN++; } }
     public static bool FindReg(string label, out Rect r) { for (int i = regN - 1; i >= 0; i--) if (regL[i] == label) { r = regR[i]; return true; } r = new Rect(); return false; }
     /// <summary>Көрінбейтін батырма (ұстаз ашық тұрса — басылмайды, бірақ сурет салына береді).</summary>
-    public static bool GB(Rect r) { bool hit = GUI.Button(r, GUIContent.none, GUIStyle.none); return hit && !blockInput; }
+    // бұғатталған кезде GUI.Button мүлде шақырылмайды: әйтпесе астындағы батырма тінтуірді «ұрлап» (hotControl),
+    // үстіндегі сабақ панелінің батырмасы басылмай қалады
+    public static bool GB(Rect r) { if (blockInput) return false; return GUI.Button(r, GUIContent.none, GUIStyle.none); }
     /// <summary>Сызық (экранда бұрылған жіңішке тіктөртбұрыш).</summary>
     public static void Line(float x0, float y0, float x1, float y1, float w, Color c)
     {

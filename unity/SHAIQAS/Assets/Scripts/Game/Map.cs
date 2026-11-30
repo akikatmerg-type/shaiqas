@@ -230,7 +230,7 @@ public partial class GameRoot
             int si = mapStage; JNode e = C.Get("enemies").At(si); bool boss = e.Bk("boss");
             Thumb(px, pw, C.S("stage"), "Art/efront/efront_" + ci + "_" + si, boss);
             T((si + 1) + "-ұрыс · " + C.Get("nodes").At(si).S("n"), cx, 372, 18, H("#5a3a20"), false, false);
-            T(e.S("name") + (boss ? " · БАС ЖАУ" : ""), cx, 400, 24, boss ? H("#8a1a12") : H("#3a2410"));
+            string en = e.S("name") + (boss ? " · БАС ЖАУ" : ""); T(en, cx, 400, Ui.Fit(en, pw - 40, 24), boss ? H("#8a1a12") : H("#3a2410"));   // ұзын ат картадан шықпасын
             T("Қаруы: " + Db.Weapon(e.S("weapon")).S("name"), cx, 424, 15, H("#5a3a20"), false, false);
             int sm = S.stars[ci][si], tot = 0; for (int i = 0; i < 4; i++) tot += Progress.StarCount(S.stars[ci][i]);
             Ui.Fill(px + 28, 204, 104, 30, new Color(0.08f, 0.05f, 0.03f, 0.72f));
@@ -323,7 +323,11 @@ public partial class GameRoot
         T(a, x0, y + 21, 15, H("#4a2c12"), true);
         T(I.label, x0 + wa + 8, y + 22, 19, ic, true);
         for (int k = 0; k < 5; k++) Star(x0 + wa + 8 + wl + 12 + 7 + k * 16, y + 15, 7, k < I.stars);
-        string why = I.weak ? "Жабдығың әлсіз — " + Eco.Tip(ci, si) : I.stars <= 2 ? "Жабдығың мықты — жеңіс оңай болады!" : "Жабдығың бұл ұрысқа лайық.";
+        // нақты күш арақатынасына қарай (жабдық + батыр + деңгей ↔ жау): жеңіл — көңіл көтеру, тең — сақтық, қиын — не жақсарту керек
+        string why = I.k <= 0 ? "Сен жаудан әлдеқайда мықтысың — жеңіс оңай болады!"
+            : I.k == 1 ? "Сен жаудан мықтырақсың. Қорғануды ұмытпа!"
+            : I.k == 2 ? "Күштерің тең. Сақ бол: қорған да, сәтін тауып соқ."
+            : "Жау сенен мықты. " + Eco.Tip(ci, si) + ".";
         Wrap(why, cx, y + 48, bw, 13, I.weak ? H("#9a1e10") : H("#4a3420"));
         int v = (int)(C.Get("rewards").At(si).F() * (replay ? 0.5f : 1) * I.pay);
         string note = replay ? "қайта ұрыс: жартысы" : I.pay > 1 ? "қиын ұрыс бонусы +" + Mathf.RoundToInt((I.pay - 1) * 100) + "%" : "";

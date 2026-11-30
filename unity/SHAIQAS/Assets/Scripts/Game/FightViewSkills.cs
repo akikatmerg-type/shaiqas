@@ -30,7 +30,13 @@ public partial class FightView
 
     void SkSounds()
     {
-        for (int i = 0; i < m.sndQ.Count(); i++) Snd.Play(m.sndQ.Get(i), 1, 0);
+        for (int i = 0; i < m.sndQ.Count(); i++)
+        {
+            string sn = m.sndQ.Get(i);
+            if (sn.EndsWith("@")) Snd.Play(sn.Substring(0, sn.Length - 1), 0.75f, Snd.Pan(m.enemy.x, m.cam), 0.8f);
+            else if (sn.StartsWith("shout_")) Snd.Play(sn, 0.8f, Snd.Pan(m.player.x, m.cam), 1);
+            else Snd.Play(sn, 1, 0);
+        }
         m.sndQ.Clear();
     }
 
@@ -169,9 +175,11 @@ public partial class FightView
         foreach (Fighter f in new[] { m.player, m.enemy })
         {
             SkState S = f.sks; if (S == null || S.callText == null || S.callT >= 1.15f) continue;
+            if (m.demoSkill != null) continue;   // көрсетілімде әдіс аты жоғарғы тақтада тұр — қабаттаспасын
             float k = S.callT, a = Mathf.Clamp01(Mathf.Min(k * 9, (1.15f - k) * 4)), pop = 1 + 0.3f * Mathf.Max(0, 1 - k * 7);
             Vector2 p = W2S(f.x, f.y - 290 * f.sc / Db.S - 34 - k * 14);
             int sz = Mathf.RoundToInt(22 * pop); float tw = Ui.TextW(S.callText, sz) + 46;
+            p.x = Mathf.Clamp(p.x, tw / 2 + 10, 1270 - tw / 2); p.y = Mathf.Max(p.y, 118);   // батыр шетте тұрса да жазу экраннан шықпасын
             Color edge = S.callFail ? new Color32(255, 138, 106, 255) : (Color)Col32(Skills.KIND_COL[Skills.KindIdx(S.callKind)]);
             Ui.Fill(p.x - tw / 2, p.y - 22 * pop, tw, 34 * pop, S.callFail ? new Color(0.16f, 0.04f, 0.04f, 0.88f * a) : new Color(0.055f, 0.04f, 0.1f, 0.86f * a));
             Ui.Frame(p.x - tw / 2, p.y - 22 * pop, tw, 34 * pop, new Color(edge.r, edge.g, edge.b, a), 2);
@@ -305,7 +313,7 @@ public partial class FightView
         GUI.color = o;
     }
 
-    // ---------- ЕРКІН АЛАҢ: мақсатты әдіс тақтасы (веб: skDrawArenaHud) ----------
+    // ---------- ӘДІС ЖАТТЫҒУЫ: мақсатты әдіс тақтасы (веб: skDrawArenaHud) ----------
     void ArenaHud()
     {
         if (m.paused) return;
@@ -317,7 +325,7 @@ public partial class FightView
         SkDef d = open.Get(cur); m.arenaSel = d.id;
         float x = 24, y = 132, w = 360, h = 150;
         Ui.Fill(x, y, w, h, new Color32(14, 10, 26, 220)); Ui.Frame(x, y, w, h, new Color32(244, 197, 92, 160), 1.6f);
-        Ui.TextO("ЕРКІН АЛАҢ", x, y + 6, w, 26, 18, Ui.GOLD, TextAnchor.MiddleCenter, true, 2);
+        Ui.TextO("МАҚСАТТЫ ӘДІС", x, y + 6, w, 26, 18, Ui.GOLD, TextAnchor.MiddleCenter, true, 2);
         Ui.Img("Art/sk/ic_" + d.kind + "_0", x + 12, y + 40, 44, 44);
         Ui.TextO(d.name, x + 62, y + 40, w - 120, 26, Ui.Fit(d.name, w - 120, 20), new Color32(255, 227, 160, 255), TextAnchor.MiddleLeft, true, 2);
         // соңғы енгізу: ағымдағы тізбектің қай қадамы орындалды (жылдам көрсету үшін — соңғы сәтті орындау жарқылы)

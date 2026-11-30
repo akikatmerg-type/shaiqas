@@ -134,13 +134,25 @@ public class Ghost {
       System.out.println("[skills] тізбек " + okSeq + "/18 · әсер " + okFx + "/18" + bad);
       Skills.TestUnlock = false; }
     { Match am = new Match(); am.StartMode("arena", 0);
-      check(am.phase == Match.FIGHT && am.enemy.name.equals("Жаттығу серігі"), "алаң: бірден ұрыс, серік бар");
+      check(am.phase == Match.FIGHT && am.enemy.bag, "жаттығу: бірден басталады, қап ілулі");
       Move big = Move.Base("l1"); big.dmg = 9999; am.player.TakeHit(big, -1, true, am.enemy);
       check(am.player.state != Fighter.DEAD && am.player.hp >= 1, "алаң: өлмейді (hp " + am.player.hp + ")");
       am.enemy.active = false; am.player.active = false; float h0 = am.player.hp;
       for (int f = 0; f < 240; f++) { am.Update(1f / 60, null); am.fx.Clear(); }
       check(am.player.hp > h0 + 10 && am.phase == Match.FIGHT && am.timer > 90, "алаң: денсаулық қалпына келеді, уақыт шексіз (" + h0 + "→" + am.player.hp + ")");
       System.out.println("[arena] өлмейді, қалпына келеді: " + h0 + " → " + am.player.hp); }
+    { Match bm = new Match(); bm.StartMode("arena", 0); bm.player.ai = false; float bx = bm.enemy.x; Intent bi = new Intent();
+      bm.player.x = bx - 150; float maxA = 0; int casts = 0;
+      for (int f = 0; f < 60 * 6; f++) { bi.Clear(); if (f % 20 == 0) bi.j = true; if (f % 37 == 0) bi.l = true; bm.Update(1f / 60, bi); bm.fx.Clear(); maxA = Math.max(maxA, Math.abs(bm.enemy.bagA)); }
+      check(Math.abs(bm.enemy.x - bx) < 0.01f && bm.enemy.state == Fighter.IDLE && bm.bagTotal > 0 && maxA > 0.05f, "қап: орнында, тербеледі, зақым саналады (" + bm.bagTotal + ", " + maxA + ")");
+      // кітап: әр әдістің көрсетілімі қатесіз орындалады
+      int ok = 0; String bad = "";
+      Skills.Init();
+      for (int i = 0; i < Skills.All.Count(); i++) { SkDef sd = Skills.All.Get(i); Match dm = new Match(); dm.StartDemo(sd.id); boolean cast = false;
+        for (int f = 0; f < (int) (dm.DemoCycle() * 60) + 10; f++) { dm.Update(1f / 60, new Intent()); dm.fx.Clear(); if (dm.player.sk != null && dm.player.sk.def == sd) cast = true; }
+        if (cast) ok++; else bad += sd.id + " "; }
+      check(ok == Skills.All.Count(), "кітап: көрсетілімде барлық әдіс орындалды (" + ok + "/" + Skills.All.Count() + " " + bad + ")");
+      System.out.println("[bag] тізбек " + bm.bagBest + ", зақым " + (int) bm.bagTotal + ", тербеліс " + maxA + " · көрсетілім " + ok + "/" + Skills.All.Count() + " " + bad); }
     { Game.S.kid = true; Match km = new Match(); km.StartQuick(2, 1);
       check(km.enemy.kid && Math.abs(km.enemy.dmgMul - 0.6f * 1f) < 0.5f && km.player.ruxMul > 1.3f, "балалар: жау әлсіз, рух тез");
       km.phase = Match.FIGHT; km.player.active = true; km.enemy.active = true;

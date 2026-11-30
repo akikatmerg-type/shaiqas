@@ -13,6 +13,8 @@ public class Fighter
     // әдістер (веб: f.sk, f._sk, f.skAi)
     public SkState sks; public SkRun sk; public string[] skAi; public float skAiP = 0.1f; public string skWant, skRes = "none";
     public bool ai, active, npc, boss, big, slim, beard, canPhase3, phase2, phase3;
+    // жаттығу қабы (груша): орнында ілулі тұрады, соққыдан тербеледі, қарсы соқпайды
+    public bool bag; public float bagA, bagV, bagX;
     public float speed = 300, maxHp = 100, dmgMul = 1, def = 0, atkSpd = 1, ruxMul = 1, regen = 0;
     public float aiAggr = 0.5f, aiBlock = 0.3f, aiCrouch = 0.2f, aiComboP = 0.3f, aiSpecial = 0.5f;
     public float buildWx = 1, buildWy = 1;
@@ -105,6 +107,7 @@ public class Fighter
         flash = Mathf.Max(0, flash - dt);
         hpLag = hpLag > hp ? Mathf.Max(hp, hpLag - 40 * dt) : hp;
         if (npc) { Animate(dt); return; }
+        if (bag) { BagStep(dt); return; }
         if (regen > 0 && active && hp > 0) hp = Mathf.Min(maxHp, hp + regen * rdt);
         if (boss && ai && !phase2 && hp > 0 && hp < maxHp * 0.5f)
         {
@@ -207,6 +210,20 @@ public class Fighter
         Cloth.Update(this, dt);
     }
 
+    void BagStep(float dt)
+    {
+        // серіппелі маятник: соққыдан тербеліп, біртіндеп тынышталады
+        bagV += (-bagA * 30 - bagV * 2.4f) * dt; bagA = Pz.Clamp(bagA + bagV * dt, -0.95f, 0.95f);
+        x = bagX; y = Db.GROUND; vx = 0; vy = 0; push = 0; state = IDLE; facing = opp != null && opp.x > x ? 1 : -1;
+    }
+    /// <summary>Қапқа соққы тигенде: тербеліс (бағыт пен күшке қарай), орны мен күйі өзгермейді.</summary>
+    void BagHit(int dir, float dmg)
+    {
+        bagV += dir * Pz.Clamp(dmg * 0.12f, 0.6f, 3.0f);
+        state = IDLE; st = 0; push = 0; vx = 0; vy = 0; x = bagX; y = Db.GROUND;
+        if (hp < maxHp * 0.3f) hp = maxHp;
+    }
+
     static Intent emptyIt = new Intent();
     static Intent Empty() { emptyIt.Clear(); return emptyIt; }
 
@@ -257,7 +274,7 @@ public class Fighter
         // денелер бір-біріне кірмейді — жамбастың нақты орнымен
         float MIN = 112 * (sc + o.sc) / (2 * Db.S);
         float vd = sg * ((o.x + o.cur[Pz.HX] * o.facing * o.sc) - (x + cur[Pz.HX] * facing * sc));
-        if (vd < MIN && Mathf.Abs(o.y - y) < 150) x -= sg * Mathf.Min(MIN - vd, MIN) * 0.5f;
+        if (vd < MIN && Mathf.Abs(o.y - y) < 150) x -= sg * Mathf.Min(MIN - vd, MIN) * (o.bag ? 1f : 0.5f);   // қап орнынан қозғалмайды — толық шегінеміз
         if (ad > 900) x = o.x - sg * 900;
     }
 
@@ -371,6 +388,7 @@ public class Fighter
         else if (wouldBlock && state != HIT && state != DOWN && state != DEAD) skRes = "block";
         else if (hp < hp0 - 1e-6f || state == HIT || state == DOWN || state == DEAD) skRes = "hit";
         game.HitPop(this, m, hp0 - hp);
+        if (bag) { game.BagCount(hp0 - hp); BagHit(dir, hp0 - hp); }
     }
 
     void TakeHitCore(Move m, int dir, bool last, Fighter from)

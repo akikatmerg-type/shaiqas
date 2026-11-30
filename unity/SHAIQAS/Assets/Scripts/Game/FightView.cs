@@ -196,7 +196,7 @@ public partial class FightView : MonoBehaviour
         par2.localPosition = new Vector3(-m.cam * parK[2], 0, 0);
         actors.localPosition = new Vector3(-m.cam, 0, 0);
         // фондағы шайқас (экран координатында, параллакс)
-        vbg.Clear(); bgw.Draw(vbg, m.cam, Time.time); Upload(meshBg, vbg);
+        vbg.Clear(); if (m.mode != "arena") bgw.Draw(vbg, m.cam, Time.time); Upload(meshBg, vbg);   // жаттығуда — алыстағы шайқас жоқ, тыныш дала
         if (live != null) live.Tick(m.cam, Time.time, c, z);
         // жауынгерлер
         Build(meshE, m.enemy);
@@ -208,6 +208,7 @@ public partial class FightView : MonoBehaviour
     {
         Look L = Looks.For(f);
         EnsureAtlas();
+        if (f.bag) { vm.Clear(); BagDraw(vm, f); Upload(mesh, vm); return; }
         vm.Clear();
         float side = lightX + m.cam >= f.x ? 1 : -1;
         Painter.Live = true;
@@ -575,6 +576,7 @@ public partial class FightView : MonoBehaviour
         intent.l = Inp.Tap(Inp.L) || (tx && !prevTX);
         intent.sb = Inp.Tap(Inp.N1) ? 1 : Inp.Tap(Inp.N2) ? 2 : Inp.Tap(Inp.N3) ? 3 : Inp.Tap(Inp.N4) ? 4 : 0;
         for (int i = 0; i < 4; i++) { bool on = m != null && m.SbShown() && i < m.sbSlots.Count() && T(SbRect(i)); if (on && !prevSB[i]) intent.sb = i + 1; prevSB[i] = on; }
+        if (m != null && m.demoSkill != null) { intent.Clear(); prevTB = false; return; }   // кітаптағы көрсетілім: ойыншы өзі қозғалмайды
         bool tb = m != null && m.KidActive() && T(TB);
         intent.u = Inp.Tap(Inp.U) || (tb && !prevTB); prevTB = tb;
         SkFeed(Inp.Down(Inp.W) || Inp.Down(Inp.UP) || Inp.Down(Inp.SPACE) || tu);
@@ -596,20 +598,24 @@ public partial class FightView : MonoBehaviour
         PopsHud();
         float hk = m.phase == Match.INTRO && m.round == 1 ? Mathf.Clamp01(m.pt * 2.4f) : 1; hk = 1 - (1 - hk) * (1 - hk) * (1 - hk);
         float oy = -(1 - hk) * 120;
-        HpBar(P, false, oy); HpBar(E, true, oy);
-        Ui.Medal(66, 58 + oy, 42, "2f5f9a"); Ui.Medal(1214, 58 + oy, 42, "a32222");
+        bool bagM = E.bag;
+        HpBar(P, false, oy); if (!bagM) HpBar(E, true, oy);
+        Ui.Medal(66, 58 + oy, 42, "2f5f9a"); if (!bagM) Ui.Medal(1214, 58 + oy, 42, "a32222");
         Ui.Portrait(P.heroId != null ? "Art/portraits/" + P.heroId : "Art/ui/por_trainer", 66, 58 + oy, 42);
         string ep = m.mode == "train" ? "Art/ui/por_trainer" : E.look.StartsWith("e_") ? "Art/ui/por_" + E.look : "Art/ui/por_trainer";
-        Ui.Portrait(ep, 1214, 58 + oy, 42);
+        if (!bagM) Ui.Portrait(ep, 1214, 58 + oy, 42);
         Ui.TextO(P.name, 128, 68 + oy, 400, 24, 17, new Color32(255, 243, 224, 255), TextAnchor.MiddleLeft, true, 1.5f);
-        Ui.TextO(E.name, 752, 68 + oy, 400, 24, 17, new Color32(255, 243, 224, 255), TextAnchor.MiddleRight, true, 1.5f);
+        if (!bagM) Ui.TextO(E.name, 752, 68 + oy, 400, 24, 17, new Color32(255, 243, 224, 255), TextAnchor.MiddleRight, true, 1.5f);
+        if (bagM) { if (m.demoSkill != null) DemoHud(); else TrainHud(); }
         // таймер медальоны
         bool low = m.timer < 10 && m.phase == Match.FIGHT;
+        if (!bagM) {
         Ui.Medal(640, 50 + oy, 36, "a32222");
         Ui.Fill(640 - 26, 50 - 26 + oy, 52, 52, low ? new Color32(74, 14, 14, 235) : new Color32(30, 25, 64, 235));
         float ts = low ? 1 + 0.1f * Mathf.Max(0, Mathf.Sin(Time.time * 6)) : 1;
         Ui.TextO(U.Int(Mathf.CeilToInt(m.timer)), 600, 26 + oy, 80, 50, (int)(38 * ts), low ? new Color32(255, 138, 106, 255) : new Color32(255, 214, 120, 255));
         if (m.needWins > 1) Ui.TextO(m.round + "-РАУНД", 560, 96 + oy, 160, 20, 14, new Color32(255, 227, 160, 255), TextAnchor.MiddleCenter, true, 1.5f);
+        }
         // жеңіс белгілері (раунд)
         for (int i = 0; i < m.needWins; i++)
         {
@@ -622,7 +628,7 @@ public partial class FightView : MonoBehaviour
         ShoutHud();
         SbHud();
         KidWarnHud();
-        if (m.mode == "arena") ArenaHud();
+        if (m.mode == "arena" && m.demoSkill == null) ArenaHud();
         for (int i = 0; i < m.says.Count(); i++)
         {
             SayLine sl = m.says.Get(i);
@@ -672,7 +678,7 @@ public partial class FightView : MonoBehaviour
         // үзіліс
         if (m.phase != Match.MATCHEND && !m.paused && Ui.Btn("II", 1214, 92, 52, 48, false, true, 20)) { m.paused = true; pauseT = Time.unscaledTime; }
         if (m.paused) { DrawPause(); return; }
-        if (showTouch) DrawTouch();
+        if (showTouch && m.demoSkill == null) DrawTouch();
     }
 
     /// <summary>Веб: bar() — денсаулық тақтасы, зақым ізі, бөліктер, рух ұяшықтары.</summary>
